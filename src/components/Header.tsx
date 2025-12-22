@@ -31,10 +31,10 @@ export default function Header() {
                                 <span className="material-symbols-outlined text-[20px] fill-1">swap_calls</span>
                                 <span className="text-sm font-medium">Bridge</span>
                             </button>
-                            <button className="flex items-center gap-2 px-4 py-2 text-slate-500 dark:text-[#9eb7a8] hover:text-slate-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 rounded-xl transition-all group">
+                            {/* <button className="flex items-center gap-2 px-4 py-2 text-slate-500 dark:text-[#9eb7a8] hover:text-slate-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 rounded-xl transition-all group">
                                 <span className="material-symbols-outlined text-[20px] group-hover:scale-110 transition-transform">currency_exchange</span>
                                 <span className="text-sm font-medium">Swap</span>
-                            </button>
+                            </button> */}
                             <button onClick={() => navigate('/encryption')} className="flex items-center gap-2 px-4 py-2 text-slate-500 dark:text-[#9eb7a8] hover:text-slate-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 rounded-xl transition-all group">
                                 <span className="material-symbols-outlined text-[20px] group-hover:scale-110 transition-transform">account_balance_wallet</span>
                                 <span className="text-sm font-medium">Smart Account</span>

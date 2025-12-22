@@ -7,8 +7,6 @@ export default function LandingPage() {
 
     return (
         <div className="min-h-screen flex flex-col bg-background dark:bg-background-dark font-display text-text-main dark:text-white antialiased overflow-x-hidden selection:bg-primary selection:text-white">
-            {/* Header */}
-            <Header />
 
             <main className="flex-grow flex flex-col items-center justify-center px-4 py-12 relative">
                 {/* Background Gradients */}
