@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import LandingPage from './pages/LandingPage';
 import EncryptionScreen from './pages/EncryptionScreen';
@@ -11,9 +10,7 @@ import './App.css';
 
 function App() {
   // Enforce dark mode by default to match the premium design
-  useEffect(() => {
-    document.documentElement.classList.add('dark');
-  }, []);
+
 
   return (
     <Router>

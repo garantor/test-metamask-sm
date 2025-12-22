@@ -1,12 +1,30 @@
 
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
+import { usePasskeyRegistration } from '../hooks/usePasskeyRegistration';
 
 export default function LandingPage() {
     const navigate = useNavigate();
+    const { register } = usePasskeyRegistration();
+    const [isCreating, setIsCreating] = useState(false);
+
+    const handleCreatePasskey = async () => {
+        setIsCreating(true);
+        // Simulate a username for the demo
+        const result = await register("user_" + Math.random().toString(36).slice(2, 8));
+
+        if (result) {
+            // Navigate to encryption screen with the result
+            navigate('/encryption', { state: { credential: result, isNew: true } });
+        }
+        setIsCreating(false);
+    };
 
     return (
         <div className="min-h-screen flex flex-col bg-background dark:bg-background-dark font-display text-text-main dark:text-white antialiased overflow-x-hidden selection:bg-primary selection:text-white">
+            {/* Header */}
+            <Header />
 
             <main className="flex-grow flex flex-col items-center justify-center px-4 py-12 relative">
                 {/* Background Gradients */}
@@ -29,11 +47,24 @@ export default function LandingPage() {
                         </p>
                         <div className="flex flex-col sm:flex-row items-center gap-4 mt-4 w-full justify-center">
                             <button
-                                onClick={() => navigate('/encryption')}
-                                className="relative flex h-14 min-w-[200px] items-center justify-center gap-2 overflow-hidden rounded-full bg-primary px-8 text-white dark:text-background-dark text-base font-bold shadow-neon hover:scale-105 transition-transform"
+                                onClick={handleCreatePasskey}
+                                disabled={isCreating}
+                                className="relative flex h-14 min-w-[200px] items-center justify-center gap-2 overflow-hidden rounded-full bg-primary px-8 text-white dark:text-background-dark text-base font-bold shadow-neon hover:scale-105 transition-transform disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:scale-100"
                             >
-                                <span className="material-symbols-outlined">add_moderator</span>
-                                <span>Create Passkey</span>
+                                {isCreating ? (
+                                    <>
+                                        <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white dark:text-background-dark" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                        </svg>
+                                        <span>Creating...</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <span className="material-symbols-outlined">add_moderator</span>
+                                        <span>Create Passkey</span>
+                                    </>
+                                )}
                             </button>
                             <button className="flex h-14 min-w-[200px] items-center justify-center gap-2 rounded-full bg-white dark:bg-surface-dark border border-border dark:border-border-dark px-8 text-text-main dark:text-white text-base font-medium hover:bg-surface-accent dark:hover:bg-white/5 transition-colors shadow-sm">
                                 <span>Learn More</span>

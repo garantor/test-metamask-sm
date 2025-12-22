@@ -1,11 +1,82 @@
-import { useState } from 'react';
+
+import { useState, useEffect } from 'react';
 import Header from '../components/Header';
+import { useLocation } from 'react-router-dom';
+import { generateMnemonic, english } from 'viem/accounts';
+import { usePasskeyRetrieval } from '../hooks/usePasskeyRetrieval';
 
 export default function EncryptionScreen() {
+    const location = useLocation();
+    const { retrieve } = usePasskeyRetrieval();
+
+    // State
     const [isDecrypted, setIsDecrypted] = useState(false);
+    const [encryptionKey, setEncryptionKey] = useState("");
+    const [mnemonic, setMnemonic] = useState("");
+    const [hasGenerated, setHasGenerated] = useState(false);
+
+    // 0: Initial, 1: Mnemonic Ready, 2: PRF/Auth, 3: Key Derived, 4: Encrypted (Complete)
+    const [activeStep, setActiveStep] = useState(0);
+    const [isEncrypting, setIsEncrypting] = useState(false);
+
+    useEffect(() => {
+        if (location.state?.credential) {
+            // New registration flow
+            setIsDecrypted(true);
+            const prf = location.state.credential.prfValue;
+            if (prf) {
+                setEncryptionKey(prf);
+                setActiveStep(4); // Assume complete if coming from immediate registration in this demo
+            }
+        }
+    }, [location.state]);
+
+    const handleGenerateMnemonic = () => {
+        const newMnemonic = generateMnemonic(english);
+        setMnemonic(newMnemonic);
+        setIsDecrypted(true); // Show it initially so they can see it generated
+        setHasGenerated(true);
+        setActiveStep(1);
+    };
+
+    const handleEncryptAndSave = async () => {
+        setIsEncrypting(true);
+
+        // Step 1: Trigger WebAuthn (Simulated by hook)
+        setActiveStep(2); // Highlight "WebAuthn PRF"
+        const result = await retrieve("localhost"); // Mock RPID
+
+        if (result && result.prfValue) {
+            // Step 2: Key Derivation
+            setTimeout(() => {
+                setEncryptionKey(result.prfValue);
+                setActiveStep(3); // Highlight "Key Derivation"
+
+                // Step 3: Encryption
+                setTimeout(() => {
+                    setIsDecrypted(false); // Lock the vault
+                    setActiveStep(4); // Highlight "AES-GCM" -> Done
+                    setIsEncrypting(false);
+                }, 800);
+            }, 800);
+        } else {
+            setIsEncrypting(false);
+        }
+    };
+
+    // Helper to determine step opacity/active state
+    const getStepClass = (stepIndex: number) => {
+        // Steps in sidebar correspond to logic states 2, 3, 4
+        // Sidebar Step 1 (PRF) -> Logic State 2
+        // Sidebar Step 2 (Key) -> Logic State 3
+        // Sidebar Step 3 (AES) -> Logic State 4
+        const targetState = stepIndex + 1;
+        if (activeStep >= targetState) return "opacity-100 scale-105 transition-all duration-300";
+        return "opacity-40 grayscale transition-all duration-300";
+    };
 
     return (
-        <div className="bg-background-light dark:bg-background-dark font-display min-h-screen flex flex-col overflow-x-hidden text-text-main dark:text-white selection:bg-primary selection:text-background-dark">
+        <div className="bg-background-light dark:bg-background-dark font-display min-h-screen flex flex-col overflow-x-hidden text-slate-900 dark:text-white selection:bg-primary selection:text-background-dark">
             {/* Top Navigation */}
             <Header />
 
@@ -17,155 +88,202 @@ export default function EncryptionScreen() {
                         {/* Heading & Status */}
                         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                             <div>
-                                <h1 className="text-text-main dark:text-white text-4xl font-black tracking-tight mb-2">Security & Encryption</h1>
-                                <p className="text-text-secondary dark:text-text-muted text-base">Manage your mnemonic encryption using WebAuthn PRF key derivation.</p>
+                                <h1 className="text-4xl font-black tracking-tight mb-2 text-slate-900 dark:text-white">Security & Encryption</h1>
+                                <p className="text-slate-500 dark:text-[#9eb7a8] text-base">Manage your mnemonic encryption using WebAuthn PRF key derivation.</p>
                             </div>
                             {/* Chips */}
                             <div className="flex gap-2 flex-wrap">
-                                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 text-xs font-bold uppercase">
-                                    <span className="material-symbols-outlined text-sm">enhanced_encryption</span>
-                                    AES-GCM-256
-                                </span>
-                                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 text-xs font-bold uppercase">
-                                    <span className="material-symbols-outlined text-sm">fingerprint</span>
-                                    Passkey Auth
-                                </span>
+                                <div className="flex h-8 items-center gap-x-2 rounded-full bg-white dark:bg-surface-dark border border-slate-200 dark:border-primary/20 pl-2 pr-4 shadow-sm dark:shadow-[0_0_15px_-5px_rgba(56,224,123,0.3)]">
+                                    <span className="material-symbols-outlined text-primary text-[18px]">check_circle</span>
+                                    <p className="text-slate-700 dark:text-white text-xs font-bold uppercase tracking-wider">Wallet Connected</p>
+                                </div>
+                                <div className={`flex h-8 items-center gap-x-2 rounded-full border pl-2 pr-4 transition-colors ${activeStep === 4 ? 'bg-white dark:bg-surface-dark border-slate-200 dark:border-primary/20 shadow-sm' : 'bg-transparent border-slate-300 dark:border-slate-700 opacity-50'}`}>
+                                    <span className={`material-symbols-outlined text-[18px] ${activeStep === 4 ? 'text-primary' : 'text-slate-400'}`}>lock</span>
+                                    <p className={`text-xs font-bold uppercase tracking-wider ${activeStep === 4 ? 'text-slate-700 dark:text-white' : 'text-slate-400'}`}>Encryption Active</p>
+                                </div>
                             </div>
                         </div>
 
-                        {/* Interactive Card */}
-                        <div className="flex flex-col rounded-3xl overflow-hidden bg-white dark:bg-surface-dark border border-border-light dark:border-border-dark shadow-card dark:shadow-none">
-                            {/* Card Header UI */}
-                            <div className="h-[280px] bg-white dark:bg-surface-dark relative flex items-center justify-center border-b border-dashed border-border-light dark:border-border-dark">
-                                {/* Grid Pattern & Glow */}
-                                <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: 'radial-gradient(#000 1px, transparent 1px)', backgroundSize: '24px 24px' }}></div>
-                                <div className="absolute w-[200px] h-[200px] bg-primary/5 rounded-full blur-[60px] pointer-events-none"></div>
+                        {/* Main Card */}
+                        <div className="bg-white dark:bg-surface-dark rounded-[2rem] p-6 md:p-8 border border-slate-200 dark:border-[#29382f] shadow-xl relative overflow-hidden group">
+                            {/* Decorational background glow */}
+                            <div className="absolute -top-20 -right-20 w-64 h-64 bg-primary/5 rounded-full blur-3xl pointer-events-none"></div>
 
-                                {/* Central Visual */}
-                                <div className="relative group cursor-pointer" onClick={() => setIsDecrypted(!isDecrypted)}>
-                                    <div className="absolute inset-0 bg-primary/20 rounded-full blur-xl group-hover:blur-2xl transition-all duration-500"></div>
-                                    <div className={`relative z-10 size-24 rounded-2xl bg-gradient-to-br from-white to-gray-50 dark:from-surface-dark dark:to-black border border-border-light dark:border-border-dark flex items-center justify-center shadow-soft transform transition-transform duration-500 ${isDecrypted ? 'rotate-0' : 'rotate-12 group-hover:rotate-0'}`}>
-                                        <span className={`material-symbols-outlined text-[40px] transition-colors duration-300 ${isDecrypted ? 'text-primary' : 'text-text-secondary dark:text-text-muted'}`}>
-                                            {isDecrypted ? 'lock_open' : 'lock'}
-                                        </span>
+                            <div className="flex flex-col gap-8 relative z-10">
+                                {/* PRF Hash Field */}
+                                <div className="flex flex-col gap-2">
+                                    <label className="text-slate-900 dark:text-white text-sm font-semibold uppercase tracking-wider flex items-center gap-2">
+                                        <span className="material-symbols-outlined text-primary text-lg">key</span>
+                                        PRF Key Derivation (WebAuthn)
+                                    </label>
+                                    <div className="flex w-full items-center rounded-xl overflow-hidden border border-slate-200 dark:border-[#29382f] bg-slate-50 dark:bg-[#111714] focus-within:border-primary/50 transition-colors shadow-inner">
+                                        <input
+                                            className="flex-1 bg-transparent text-slate-500 dark:text-[#9eb7a8] font-mono text-base p-4 border-none focus:ring-0 w-full outline-none placeholder:text-slate-300 dark:placeholder:text-white/20"
+                                            readOnly
+                                            value={encryptionKey}
+                                            placeholder="Not generated yet..."
+                                        />
+                                        <button className="p-4 text-slate-400 dark:text-[#9eb7a8] hover:text-slate-900 dark:hover:text-white transition-colors border-l border-slate-200 dark:border-[#29382f] flex items-center justify-center bg-white/50 dark:bg-surface-dark/50">
+                                            <span className="material-symbols-outlined">content_copy</span>
+                                        </button>
                                     </div>
-                                    {/* Rotating Ring */}
-                                    {!isDecrypted && (
-                                        <div className="absolute -inset-4 border border-dashed border-primary/30 rounded-full animate-[spin_8s_linear_infinite]"></div>
-                                    )}
+                                    <p className="text-xs text-slate-500 dark:text-[#9eb7a8]/60 pl-1">This key is derived from your biometric authenticator and never leaves the hardware.</p>
                                 </div>
-                            </div>
 
-                            {/* Card Body & Input Area */}
-                            <div className="p-8 md:p-10 flex flex-col gap-8 bg-white dark:bg-surface-dark relative">
-                                <div className="space-y-6">
-                                    <div className="flex flex-col gap-2">
-                                        <label className="text-xs font-bold text-text-secondary dark:text-text-muted uppercase tracking-wider pl-1">Encryption Key (Salt)</label>
-                                        <div className="flex items-center gap-2">
-                                            <div className="flex-1 h-14 bg-gray-50 dark:bg-input-bg rounded-xl border border-border-light dark:border-border-dark flex items-center px-4 font-mono text-sm text-text-secondary dark:text-text-muted overflow-hidden relative group hover:border-border-hover dark:hover:border-gray-600 transition-colors">
-                                                <span className="truncate">0x76a91c78...2f19</span>
-                                                <div className="absolute right-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                    <button className="p-1.5 hover:bg-gray-200 dark:hover:bg-white/10 rounded-lg text-text-main dark:text-white">
-                                                        <span className="material-symbols-outlined text-lg">content_copy</span>
-                                                    </button>
-                                                </div>
-                                            </div>
-                                            <button className="h-14 w-14 rounded-xl bg-gray-50 dark:bg-input-bg border border-border-light dark:border-border-dark flex items-center justify-center text-text-main dark:text-white hover:border-primary/50 hover:text-primary transition-colors">
-                                                <span className="material-symbols-outlined">refresh</span>
+                                {/* Mnemonic Vault Field */}
+                                <div className="flex flex-col gap-2">
+                                    <div className="flex justify-between items-end mb-1">
+                                        <label className="text-slate-900 dark:text-white text-sm font-semibold uppercase tracking-wider flex items-center gap-2">
+                                            <span className="material-symbols-outlined text-primary text-lg">enhanced_encryption</span>
+                                            Encrypted Mnemonic
+                                        </label>
+                                        {/* Decrypt Toggle */}
+                                        <div className="flex items-center gap-3">
+                                            <span className="text-xs font-medium text-slate-500 dark:text-[#9eb7a8] uppercase tracking-wider">{isDecrypted ? 'Unlocked' : 'Locked'}</span>
+                                            <button
+                                                onClick={() => setIsDecrypted(!isDecrypted)}
+                                                disabled={!mnemonic || activeStep < 4}
+                                                aria-label="Toggle decryption"
+                                                className={`relative w-12 h-7 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary/50 ${isDecrypted ? 'bg-primary/20 border-primary' : 'bg-slate-200 dark:bg-surface-dark border border-slate-300 dark:border-[#29382f]'} ${(!mnemonic || activeStep < 4) ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                            >
+                                                <div className={`absolute top-1 w-4 h-4 rounded-full transition-all duration-300 ${isDecrypted ? 'left-6 bg-primary' : 'left-1 bg-slate-400 dark:bg-[#9eb7a8]'}`}></div>
                                             </button>
                                         </div>
                                     </div>
 
-                                    <div className="flex flex-col gap-2">
-                                        <div className="flex justify-between items-center px-1">
-                                            <label className="text-xs font-bold text-text-secondary dark:text-text-muted uppercase tracking-wider">Mnemonic Phrase</label>
-                                            <span className={`text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded border ${isDecrypted ? 'bg-red-500/10 text-red-500 border-red-500/20' : 'bg-primary/10 text-primary border-primary/20'}`}>
-                                                {isDecrypted ? 'Decrypted (Unsafe)' : 'AES-GCM Encrypted'}
-                                            </span>
-                                        </div>
-                                        <div className={`w-full min-h-[120px] rounded-2xl p-6 font-mono text-sm leading-relaxed transition-all duration-300 relative overflow-hidden group border ${isDecrypted ? 'bg-red-50/50 dark:bg-red-900/10 text-text-main dark:text-white border-red-200 dark:border-red-900/30' : 'bg-background-dark text-primary border-border-dark'}`}>
-                                            {isDecrypted ? (
-                                                <div className="grid grid-cols-4 gap-4">
-                                                    <span>1. witch</span><span>2. collapse</span><span>3. practice</span><span>4. feed</span>
-                                                    <span>5. shame</span><span>6. open</span><span>7. despair</span><span>8. creek</span>
-                                                    <span>9. road</span><span>10. again</span><span>11. ice</span><span>12. least</span>
+                                    <div className="relative w-full rounded-2xl overflow-hidden border border-slate-200 dark:border-[#29382f] bg-slate-50 dark:bg-[#111714] min-h-[180px]">
+                                        {!mnemonic ? (
+                                            <div className="absolute inset-0 flex items-center justify-center text-slate-400 dark:text-white/20 select-none">
+                                                <span>Generate a mnemonic to begin...</span>
+                                            </div>
+                                        ) : isDecrypted ? (
+                                            /* Decrypted Content */
+                                            <div className="absolute inset-0 p-6 font-mono text-lg leading-relaxed text-slate-900 dark:text-white select-all z-10 break-words">
+                                                {mnemonic}
+                                            </div>
+                                        ) : (
+                                            <>
+                                                {/* Blurred Content Layer (Mocking encrypted visual) */}
+                                                <div className="absolute inset-0 p-6 font-mono text-lg leading-relaxed text-transparent bg-clip-text bg-gradient-to-r from-slate-400 to-slate-200 dark:from-white dark:to-gray-400 select-none filter blur-md opacity-50 z-0">
+                                                    witch collapse practice feed shame open despair creek road again ice least
+                                                    witch collapse practice feed shame open despair creek road again ice least
                                                 </div>
-                                            ) : (
-                                                <div className="break-all opacity-60 group-hover:opacity-80 transition-opacity select-all">
-                                                    U2FsdGVkX19Vv8pL/G+A3E5Z9...7xX/G+A3E5Z9q2X
-                                                    <br />
-                                                    9q2XU2FsdGVkX19Vv8pL/G+A3
-                                                    <br />
-                                                    E5Z9q2X...
+                                                {/* Overlay Layer */}
+                                                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-50/60 dark:bg-[#111714]/60 backdrop-blur-sm gap-3">
+                                                    <div className="bg-white dark:bg-surface-dark p-3 rounded-full border border-slate-200 dark:border-[#29382f] shadow-lg">
+                                                        <span className="material-symbols-outlined text-slate-400 dark:text-[#9eb7a8] text-2xl">visibility_off</span>
+                                                    </div>
+                                                    <p className="text-slate-900 dark:text-white font-medium">Content is Encrypted</p>
+                                                    <button
+                                                        onClick={() => setIsDecrypted(true)}
+                                                        className="text-primary text-sm font-bold hover:underline flex items-center gap-1"
+                                                    >
+                                                        Authenticate to Decrypt
+                                                        <span className="material-symbols-outlined text-sm">arrow_forward</span>
+                                                    </button>
                                                 </div>
-                                            )}
-                                        </div>
+                                            </>
+                                        )}
                                     </div>
                                 </div>
 
-                                <div className="pt-4 border-t border-dashed border-border-light dark:border-border-dark">
+                                {/* Action Bar */}
+                                <div className="flex flex-wrap gap-4 pt-4 border-t border-slate-200 dark:border-[#29382f]">
                                     <button
-                                        className={`w-full h-14 rounded-xl font-bold text-base flex items-center justify-center gap-3 transition-all hover:scale-[1.01] active:scale-[0.99] shadow-lg ${isDecrypted ? 'bg-surface-white dark:bg-surface-dark border-2 border-border-light dark:border-border-dark text-text-main dark:text-white hover:bg-gray-50 dark:hover:bg-white/5' : 'bg-primary text-background-dark hover:bg-[#2dc86a] shadow-primary/25'}`}
-                                        onClick={() => setIsDecrypted(!isDecrypted)}
+                                        className={`flex-1 min-w-[160px] h-12 rounded-full border border-primary text-primary font-bold text-sm transition-colors flex items-center justify-center gap-2 ${hasGenerated ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary/10'}`}
+                                        onClick={handleGenerateMnemonic}
+                                        disabled={hasGenerated}
                                     >
-                                        <span className="material-symbols-outlined text-xl">{isDecrypted ? 'lock' : 'vpn_key'}</span>
-                                        {isDecrypted ? 'Lock Vault' : 'Decrypt with Passkey'}
+                                        <span className="material-symbols-outlined">autorenew</span>
+                                        {hasGenerated ? 'Generated' : 'Generate Mnemonic'}
+                                    </button>
+                                    <button
+                                        onClick={handleEncryptAndSave}
+                                        disabled={!mnemonic || activeStep >= 4 || isEncrypting}
+                                        className={`flex-[2] min-w-[200px] h-12 rounded-full bg-primary text-[#122017] dark:text-background-dark font-bold text-sm transition-colors shadow-lg shadow-primary/20 flex items-center justify-center gap-2 ${(!mnemonic || activeStep >= 4 || isEncrypting) ? 'opacity-70 cursor-not-allowed' : 'hover:bg-primary/90'}`}
+                                    >
+                                        {isEncrypting ? (
+                                            <>
+                                                <span className="animate-spin material-symbols-outlined text-xl">progress_activity</span>
+                                                Encrypting...
+                                            </>
+
+                                        ) : activeStep >= 4 ? (
+                                            <>
+                                                <span className="material-symbols-outlined">check</span>
+                                                Saved to Vault
+                                            </>
+                                        ) : (
+                                            <>
+                                                <span className="material-symbols-outlined">lock</span>
+                                                Encrypt & Save to Vault
+                                            </>
+                                        )}
                                     </button>
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    {/* Right Panel: Info & Logs */}
-                    <div className="w-full lg:w-[380px] flex flex-col gap-6">
-                        {/* Device Card */}
-                        <div className="p-6 bg-white dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-2xl shadow-sm">
-                            <h3 className="text-text-main dark:text-white font-bold mb-4 flex items-center gap-2">
-                                <span className="material-symbols-outlined text-text-secondary dark:text-text-muted">devices</span>
-                                Active Authenticator
+                    {/* Right Panel: Info Sidebar */}
+                    <div className="w-full lg:w-[360px] flex flex-col gap-6">
+                        <div className="bg-white dark:bg-surface-dark rounded-[2rem] p-6 border border-slate-200 dark:border-[#29382f] h-full flex flex-col shadow-sm">
+                            <h3 className="text-slate-900 dark:text-white text-lg font-bold mb-6 flex items-center gap-2">
+                                <span className="material-symbols-outlined text-primary">info</span>
+                                How it works
                             </h3>
-                            <div className="flex items-center gap-4">
-                                <div className="size-12 bg-gray-50 dark:bg-background-dark rounded-full flex items-center justify-center text-text-main dark:text-white text-2xl border border-border-light dark:border-border-dark">
-                                    💻
-                                </div>
-                                <div>
-                                    <p className="text-text-main dark:text-white font-bold">MacBook Pro 16"</p>
-                                    <p className="text-text-secondary dark:text-text-muted text-xs mt-0.5 flex items-center gap-1">
-                                        <span className="w-1.5 h-1.5 bg-green-500 rounded-full"></span>
-                                        TouchID / FaceID
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
+                            <div className="flex flex-col gap-0 flex-1 relative">
+                                {/* Connecting Line */}
+                                <div className="absolute left-[19px] top-4 bottom-12 w-0.5 bg-slate-200 dark:bg-[#29382f] z-0"></div>
 
-                        {/* Recent Activity */}
-                        <div className="p-6 bg-white dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-2xl shadow-sm flex-grow">
-                            <h3 className="text-text-main dark:text-white font-bold mb-6 flex items-center justify-between">
-                                <span>Security Logs</span>
-                                <span className="text-xs bg-gray-100 dark:bg-background-dark px-2 py-1 rounded text-text-secondary dark:text-text-muted">Live</span>
-                            </h3>
-                            <div className="space-y-6 relative">
-                                <div className="absolute left-[7px] top-2 bottom-2 w-[2px] bg-gray-100 dark:bg-background-dark"></div>
-                                {/* Log Item 1 */}
-                                <div className="relative pl-6">
-                                    <div className="absolute left-0 top-1 size-3.5 bg-green-500 rounded-full border-[3px] border-white dark:border-surface-dark"></div>
-                                    <p className="text-sm font-bold text-text-main dark:text-white">Vault Accessed</p>
-                                    <p className="text-xs text-text-secondary dark:text-text-muted mt-0.5">Decrypted mnemonics for view</p>
-                                    <p className="text-[10px] text-text-secondary dark:text-text-muted mt-2 font-mono">Just now</p>
+                                {/* Step 1: WebAuthn PRF */}
+                                <div className={`flex gap-4 relative z-10 pb-8 ${getStepClass(1)}`}>
+                                    <div className="flex-shrink-0 size-10 rounded-full bg-slate-50 dark:bg-[#111714] border border-slate-200 dark:border-[#29382f] flex items-center justify-center text-primary font-bold shadow-md transition-all duration-500" style={{ borderColor: activeStep >= 2 ? '#38e07b' : '' }}>
+                                        <span className="material-symbols-outlined text-lg">fingerprint</span>
+                                    </div>
+                                    <div className="pt-1">
+                                        <h4 className="text-slate-900 dark:text-white font-bold text-sm mb-1">WebAuthn PRF</h4>
+                                        <p className="text-slate-500 dark:text-[#9eb7a8] text-xs leading-relaxed">
+                                            Biometric authentication retrieves a unique salt from your hardware authenticator (FaceID, TouchID).
+                                        </p>
+                                    </div>
                                 </div>
-                                {/* Log Item 2 */}
-                                <div className="relative pl-6 opacity-60">
-                                    <div className="absolute left-0 top-1 size-3.5 bg-gray-300 dark:bg-gray-600 rounded-full border-[3px] border-white dark:border-surface-dark"></div>
-                                    <p className="text-sm font-bold text-text-main dark:text-white">Key Derivation</p>
-                                    <p className="text-xs text-text-secondary dark:text-text-muted mt-0.5">Generated new PRF salt</p>
-                                    <p className="text-[10px] text-text-secondary dark:text-text-muted mt-2 font-mono">2 mins ago</p>
+
+                                {/* Step 2: Key Derivation */}
+                                <div className={`flex gap-4 relative z-10 pb-8 ${getStepClass(2)}`}>
+                                    <div className="flex-shrink-0 size-10 rounded-full bg-slate-50 dark:bg-[#111714] border border-slate-200 dark:border-[#29382f] flex items-center justify-center text-primary font-bold shadow-md transition-all duration-500" style={{ borderColor: activeStep >= 3 ? '#38e07b' : '' }}>
+                                        <span className="material-symbols-outlined text-lg">hub</span>
+                                    </div>
+                                    <div className="pt-1">
+                                        <h4 className="text-slate-900 dark:text-white font-bold text-sm mb-1">Key Derivation</h4>
+                                        <p className="text-slate-500 dark:text-[#9eb7a8] text-xs leading-relaxed">
+                                            A symmetric encryption key is derived deterministically from the PRF salt. The raw key never touches the server.
+                                        </p>
+                                    </div>
                                 </div>
-                                {/* Log Item 3 */}
-                                <div className="relative pl-6 opacity-40">
-                                    <div className="absolute left-0 top-1 size-3.5 bg-gray-300 dark:bg-gray-600 rounded-full border-[3px] border-white dark:border-surface-dark"></div>
-                                    <p className="text-sm font-bold text-text-main dark:text-white">Session Started</p>
-                                    <p className="text-xs text-text-secondary dark:text-text-muted mt-0.5">Login via WebAuthn</p>
-                                    <p className="text-[10px] text-text-secondary dark:text-text-muted mt-2 font-mono">1 hour ago</p>
+
+                                {/* Step 3: Encryption */}
+                                <div className={`flex gap-4 relative z-10 pb-8 ${getStepClass(3)}`}>
+                                    <div className="flex-shrink-0 size-10 rounded-full bg-slate-50 dark:bg-[#111714] border border-slate-200 dark:border-[#29382f] flex items-center justify-center text-primary font-bold shadow-md transition-all duration-500" style={{ borderColor: activeStep >= 4 ? '#38e07b' : '' }}>
+                                        <span className="material-symbols-outlined text-lg">lock_clock</span>
+                                    </div>
+                                    <div className="pt-1">
+                                        <h4 className="text-slate-900 dark:text-white font-bold text-sm mb-1">AES-GCM Encryption</h4>
+                                        <p className="text-slate-500 dark:text-[#9eb7a8] text-xs leading-relaxed">
+                                            Your mnemonic is encrypted using AES-GCM 256-bit standard before being stored in the vault.
+                                        </p>
+                                    </div>
+                                </div>
+
+                                {/* CTA Card in Sidebar */}
+                                <div className="mt-auto bg-primary/10 rounded-2xl p-4 border border-primary/20">
+                                    <div className="flex items-start gap-3">
+                                        <span className="material-symbols-outlined text-primary text-xl mt-0.5">shield</span>
+                                        <div>
+                                            <h5 className="text-slate-900 dark:text-white font-bold text-xs mb-1">Zero-Knowledge Architecture</h5>
+                                            <p className="text-slate-500 dark:text-[#9eb7a8] text-[10px]">We cannot recover your mnemonic without your physical passkey device.</p>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
